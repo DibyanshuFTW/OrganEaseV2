@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   AlertTriangle, CheckCircle2, XCircle, 
   Shield, Clock, Activity, MapPin, Stethoscope 
@@ -16,11 +16,7 @@ function formatCurrentTime() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-const API_BASE = 'http://localhost:8000/api';
-
 export default function AdminMatchingView() {
-  const [recipients, setRecipients] = useState(INITIAL_RECIPIENTS);
-  const [donors, setDonors] = useState(INITIAL_DONORS);
   const [selectedRecipientId, setSelectedRecipientId] = useState(INITIAL_RECIPIENTS[0].id);
   const [filterOrgan, setFilterOrgan] = useState('All');
   const [auditLogs, setAuditLogs] = useState([
@@ -41,37 +37,11 @@ export default function AdminMatchingView() {
   ]);
   const [matchStatus, setMatchStatus] = useState({});
 
-  useEffect(() => {
-    fetch(`${API_BASE}/recipients`)
-      .then(res => (res.ok ? res.json() : Promise.reject()))
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-          setRecipients(data);
-          setSelectedRecipientId(data[0].id);
-        }
-      })
-      .catch(() => {});
-
-    fetch(`${API_BASE}/donors`)
-      .then(res => (res.ok ? res.json() : Promise.reject()))
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) setDonors(data);
-      })
-      .catch(() => {});
-
-    fetch(`${API_BASE}/audit-logs`)
-      .then(res => (res.ok ? res.json() : Promise.reject()))
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) setAuditLogs(data);
-      })
-      .catch(() => {});
-  }, []);
-
-  const selectedRecipient = recipients.find(r => r.id === selectedRecipientId) || recipients[0];
+  const selectedRecipient = INITIAL_RECIPIENTS.find(r => r.id === selectedRecipientId) || INITIAL_RECIPIENTS[0];
   const priorityScore = calculateRecipientPriority(selectedRecipient.urgency, selectedRecipient.waitlistMonths);
 
   // Evaluate and rank all donors for the selected recipient
-  const evaluatedDonors = donors.map(donor => {
+  const evaluatedDonors = INITIAL_DONORS.map(donor => {
     const analysis = computeMatchExplanation(donor, selectedRecipient);
     return {
       donor,
@@ -92,20 +62,16 @@ export default function AdminMatchingView() {
   const handleDecision = (donorId, decision) => {
     setMatchStatus(prev => ({ ...prev, [`${selectedRecipient.id}_${donorId}`]: decision }));
     const timeStr = formatCurrentTime();
-    const newLog = {
-      id: `LOG-${1030 + auditLogs.length}`,
-      timestamp: timeStr,
-      action: decision === 'approved' ? 'MATCH_PROVISIONALLY_APPROVED' : 'MATCH_DECLINED',
-      actor: 'Staff Clinical Lead (You)',
-      details: `${decision.toUpperCase()} donor ${donorId} for recipient ${selectedRecipient.id} (${selectedRecipient.organNeeded}). Recorded in audit log.`
-    };
-    setAuditLogs(prev => [newLog, ...prev]);
-
-    fetch(`${API_BASE}/audit-logs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newLog)
-    }).catch(() => {});
+    setAuditLogs(prev => [
+      {
+        id: `LOG-${1030 + prev.length}`,
+        timestamp: timeStr,
+        action: decision === 'approved' ? 'MATCH_PROVISIONALLY_APPROVED' : 'MATCH_DECLINED',
+        actor: 'Staff Clinical Lead (You)',
+        details: `${decision.toUpperCase()} donor ${donorId} for recipient ${selectedRecipient.id} (${selectedRecipient.organNeeded}). Recorded in audit log.`
+      },
+      ...prev
+    ]);
   };
 
   return (
@@ -155,7 +121,7 @@ export default function AdminMatchingView() {
               onChange={(e) => setSelectedRecipientId(e.target.value)}
               className="w-full text-xs bg-[#FAF4EC] border border-black/10 rounded-2xl px-3.5 py-2.5 font-semibold text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#FF4D12]"
             >
-              {recipients.map(rec => (
+              {INITIAL_RECIPIENTS.map(rec => (
                 <option key={rec.id} value={rec.id}>
                   {rec.name} — {rec.organNeeded} ({rec.bloodGroup})
                 </option>
