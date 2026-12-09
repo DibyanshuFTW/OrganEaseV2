@@ -1,10 +1,28 @@
 import React, { useState } from 'react';
 import { 
   ArrowRight, BrainCircuit, Users, ShieldCheck, 
-  Activity, RefreshCw, ChevronDown, CheckCircle2, 
-  Clock, MapPin, Sparkles, Building2, Stethoscope 
+  Activity, RefreshCw, ChevronDown, 
+  Sparkles, Building2, Stethoscope 
 } from 'lucide-react';
-import { CLINICAL_FAQS } from '../data/medicalData';
+
+const CLINICAL_FAQS = [
+  {
+    q: "Who is eligible to register as an organ donor on OrganEase in India?",
+    a: "Any citizen aged 18 or above with valid identification (Aadhaar/PAN) can register their pledge under NOTTO (National Organ and Tissue Transplant Organisation) guidelines. Clinical eligibility is confirmed by medical boards upon procurement."
+  },
+  {
+    q: "How does the ML matching decision support system work?",
+    a: "OrganEase executes strict clinical filters (ABO compatibility and organ type) first. It then scores permissible pairs across HLA antigen locus agreement, age delta, green corridor cold-ischemia distance, anatomical size concordance, and urgency, returning explainable factor breakdowns for medical staff review."
+  },
+  {
+    q: "Can the algorithm automatically allocate or assign an organ?",
+    a: "No. In strict adherence to organ procurement governance (THOTA 1994 & NOTTO guidelines), OrganEase functions solely as a clinical decision-support tool. Final procurement, allocation authorization, and crossmatch verification rest exclusively with licensed transplant surgeons and state/national allocation committees."
+  },
+  {
+    q: "What is a Green Corridor in Indian organ transplantation?",
+    a: "A Green Corridor is a dedicated route managed by traffic police and healthcare authorities to transport harvested organs from one hospital to another or to an airport without encountering red lights or traffic bottlenecks, minimizing Cold Ischemia Time."
+  }
+];
 
 // Left Graphic: Cluster of Stylized Orange Petals / Seed Shapes (matching DesignPro screenshot)
 function PetalClusterDecoration() {

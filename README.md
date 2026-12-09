@@ -1,32 +1,52 @@
 # OrganEase
 
-OrganEase is a web app that makes organ donation and transplant coordination faster and simpler.
+OrganEase is a clinical decision-support and organ transplant coordination prototype for Indian hospital networks (NOTTO/SOTTO & THOTA 1994).
 
-## The problem
-Requesting organs today is mostly manual: data entry, phone calls, faxes and emails to many centres, one by one. Organs can only survive outside the body for a limited time, so delays cost lives.
+## Architecture
+- **Frontend:** React 19, Vite, Tailwind CSS (`Organ-donor-test-repo/client`)
+- **Backend API:** Python FastAPI + SQLAlchemy 2.0 (`Organ-donor-test-repo/server`)
+- **Database:** PostgreSQL (`psycopg` driver)
+- **Authentication:** JWT Bearer tokens (`PyJWT`) + `bcrypt` password hashing + Role-Based Access Control (`hospital_admin`, `donor`, `recipient`)
 
-## What OrganEase does
-- Procurement and transplant centres list the organs they have in storage.
-- Hospitals see all available organs in one place and send requests.
-- Payment works as a confirmation token, and the centre then confirms the request.
+## Features
+- **Authentication & RBAC:** Sign up / sign in with persisted PostgreSQL users and role-restricted portals.
+- **Clinical Pre-Filter & Match Scoring:** Server-side ABO compatibility, consent, and organ checks followed by weighted HLA, distance, age, size, and urgency attribution.
+- **Persistent Donor & Recipient Portals:** Donors update pledged organs, blood group, HLA typing, and consent in PostgreSQL; hospital admins review ranked candidates, record provisional approvals/declines, and view an immutable audit trail.
+- **Clinical Guidelines Assistant:** Grounded FAQ endpoint (`POST /api/chat`).
 
-## AI features
-- **Smart matching:** ranks organs for each request by blood group, urgency, size and distance.
-- **Time-left tracking:** shows how long each organ can still be used.
-- **Delivery check:** estimates travel time and checks the organ can arrive in time.
-- **Help chatbot:** answers questions and fills forms from uploaded reports.
+## Getting Started
 
-AI only gives suggestions. A medical professional always makes the final decision.
+### 1. Start PostgreSQL
+Using Docker Compose (from `Organ-donor-test-repo/`):
+```bash
+docker compose up -d
+```
+Or point `DATABASE_URL` in `server/.env` to any local or hosted PostgreSQL database.
 
-## Tech stack
-React, Node.js, Express, MongoDB Atlas, Claude API, Maps API
+### 2. Run the FastAPI Backend
+```bash
+cd Organ-donor-test-repo/server
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+API docs are available at `http://localhost:8000/docs`.
 
-## Getting started
-1. Install Node.js and create a MongoDB Atlas cluster.
-2. Copy `.env.example` to `.env` and add your keys.
-3. Run `npm install` in both `client` and `server`.
-4. Start the server (`npm run start:dev`), then the client (`npm start`).
-5. Open http://localhost:3000
+### 3. Run the React Frontend
+```bash
+cd Organ-donor-test-repo/client
+npm install
+npm run dev
+```
+Open `http://localhost:5173`.
+
+## Demo Accounts (Seeded Automatically)
+Password for all demo accounts: `OrganEase@2026`
+- **Hospital Admin:** `admin@organease.in`
+- **Donor:** `donor@organease.in`
+- **Recipient:** `recipient@organease.in`
 
 ## Note
 This is a prototype and not a certified medical system. Use sample data only, not real patient data.

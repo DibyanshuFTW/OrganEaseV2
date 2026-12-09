@@ -2,20 +2,29 @@
 node_modules/
 dist/
 dist-ssr/
+coverage/
 
 # Local environment and secrets
 .env
 .env.*
+*.local
 !.env.example
 .venv/
 .venv-*/
 venv/
 
-# Python cache
+# Python cache and tooling
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
 
 # Local logs
 *.log
 
-Organ-donor-classic/
+# OS and editor files
+.DS_Store
+Thumbs.db
