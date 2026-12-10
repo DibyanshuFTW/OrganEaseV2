@@ -63,6 +63,16 @@ def test_health_endpoint(client: TestClient) -> None:
     assert resp.json()["status"] == "ok"
 
 
+def test_public_stats_endpoint(client: TestClient) -> None:
+    resp = client.get("/api/stats")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["totalDonors"] >= 1
+    assert data["activeRecipients"] >= 1
+    assert isinstance(data["organSupply"], dict)
+    assert isinstance(data["organDemand"], dict)
+
+
 def test_register_login_and_me(client: TestClient) -> None:
     reg = client.post(
         "/api/auth/register",

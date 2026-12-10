@@ -174,3 +174,14 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     source: str | None = None
+
+
+class PublicStatsOut(BaseModel):
+    totalDonors: int
+    verifiedDonors: int
+    activeRecipients: int
+    organsPledgedTotal: int
+    decisionsLogged: int
+    auditEvents: int
+    organSupply: dict[str, int]
+    organDemand: dict[str, int]
