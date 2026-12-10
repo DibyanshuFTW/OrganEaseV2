@@ -1,187 +1,158 @@
-import React, { useState } from 'react';
-import { 
-  ArrowRight, BrainCircuit, Users, ShieldCheck, 
-  Activity, RefreshCw, ChevronDown, 
-  Sparkles, Building2, Stethoscope 
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  BrainCircuit,
+  Users,
+  ShieldCheck,
+  Activity,
+  ChevronDown,
+  Sparkles,
+  Building2,
+  Stethoscope,
+  Droplets,
+  Clock,
+  HeartPulse,
+  CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
+import { apiRequest } from '../api/client';
+
+const BLOOD_GROUPS = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
+
+const DONOR_TO_RECIPIENT_MAP = {
+  'O-': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
+  'O+': ['O+', 'A+', 'B+', 'AB+'],
+  'A-': ['A-', 'A+', 'AB-', 'AB+'],
+  'A+': ['A+', 'AB+'],
+  'B-': ['B-', 'B+', 'AB-', 'AB+'],
+  'B+': ['B+', 'AB+'],
+  'AB-': ['AB-', 'AB+'],
+  'AB+': ['AB+'],
+};
+
+const RECIPIENT_TO_DONOR_MAP = {
+  'O-': ['O-'],
+  'O+': ['O-', 'O+'],
+  'A-': ['O-', 'A-'],
+  'A+': ['O-', 'O+', 'A-', 'A+'],
+  'B-': ['O-', 'B-'],
+  'B+': ['O-', 'O+', 'B-', 'B+'],
+  'AB-': ['O-', 'A-', 'B-', 'AB-'],
+  'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
+};
+
+const COLD_ISCHEMIA_WINDOWS = [
+  { organ: 'Heart', window: '4 – 6 hrs', urgency: 'Critical', tone: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { organ: 'Lungs', window: '4 – 8 hrs', urgency: 'Critical', tone: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { organ: 'Liver', window: '8 – 12 hrs', urgency: 'High', tone: 'bg-amber-50 text-amber-700 border-amber-200' },
+  { organ: 'Kidney', window: '24 – 36 hrs', urgency: 'Standard', tone: 'bg-teal-50 text-teal-700 border-teal-200' },
+];
 
 const CLINICAL_FAQS = [
   {
-    q: "Who is eligible to register as an organ donor on OrganEase in India?",
-    a: "Any citizen aged 18 or above with valid identification (Aadhaar/PAN) can register their pledge under NOTTO (National Organ and Tissue Transplant Organisation) guidelines. Clinical eligibility is confirmed by medical boards upon procurement."
+    q: 'Who is eligible to register as an organ donor on OrganSync in India?',
+    a: 'Any citizen aged 18 or above with valid identification (Aadhaar/PAN) can register their pledge under NOTTO (National Organ and Tissue Transplant Organisation) guidelines. Clinical eligibility is confirmed by medical boards upon procurement.',
   },
   {
-    q: "How does the ML matching decision support system work?",
-    a: "OrganEase executes strict clinical filters (ABO compatibility and organ type) first. It then scores permissible pairs across HLA antigen locus agreement, age delta, green corridor cold-ischemia distance, anatomical size concordance, and urgency, returning explainable factor breakdowns for medical staff review."
+    q: 'How does the clinical matching decision support engine work?',
+    a: 'OrganSync executes strict clinical pre-filters (ABO compatibility, active legal consent, and organ availability) first. Permissible pairs are then scored across HLA antigen locus agreement, age delta, Green Corridor distance, anatomical size concordance, and urgency, returning transparent factor breakdowns.',
   },
   {
-    q: "Can the algorithm automatically allocate or assign an organ?",
-    a: "No. In strict adherence to organ procurement governance (THOTA 1994 & NOTTO guidelines), OrganEase functions solely as a clinical decision-support tool. Final procurement, allocation authorization, and crossmatch verification rest exclusively with licensed transplant surgeons and state/national allocation committees."
+    q: 'Can the algorithm automatically allocate or assign an organ?',
+    a: 'No. In strict adherence to THOTA 1994 & NOTTO guidelines, OrganSync functions solely as a clinical decision-support tool. Final procurement, allocation authorization, and crossmatch verification rest exclusively with licensed transplant surgeons and allocation committees.',
   },
   {
-    q: "What is a Green Corridor in Indian organ transplantation?",
-    a: "A Green Corridor is a dedicated route managed by traffic police and healthcare authorities to transport harvested organs from one hospital to another or to an airport without encountering red lights or traffic bottlenecks, minimizing Cold Ischemia Time."
-  }
+    q: 'What is a Green Corridor in Indian organ transplantation?',
+    a: 'A Green Corridor is a dedicated route managed by traffic police and healthcare authorities to transport harvested organs between hospitals or airports without traffic bottlenecks, minimizing Cold Ischemia Time.',
+  },
 ];
 
-// Left Graphic: Cluster of Stylized Orange Petals / Seed Shapes (matching DesignPro screenshot)
-function PetalClusterDecoration() {
-  return (
-    <div className="absolute left-0 sm:left-2 lg:left-6 top-1/2 -translate-y-1/3 pointer-events-none select-none hidden md:block">
-      <svg 
-        className="w-24 sm:w-32 lg:w-44 h-auto" 
-        viewBox="0 0 160 220" 
-        fill="none" 
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path 
-          d="M 5 45 C 5 25, 40 10, 60 20 C 75 28, 70 50, 45 58 C 25 65, 5 60, 5 45 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 80 50 C 95 45, 115 55, 110 70 C 105 85, 80 85, 75 75 C 70 65, 70 55, 80 50 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 15 90 C 2 80, 2 110, 20 120 C 35 128, 48 118, 45 105 C 42 92, 28 98, 15 90 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 65 110 C 85 95, 120 115, 115 130 C 110 145, 85 145, 70 135 C 60 125, 55 120, 65 110 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 25 140 C 15 130, 20 160, 38 170 C 55 178, 62 165, 58 152 C 52 140, 35 148, 25 140 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 95 150 C 110 142, 128 155, 125 170 C 120 185, 100 185, 92 175 C 85 165, 85 155, 95 150 Z" 
-          fill="#FF4D12" 
-        />
-        <path 
-          d="M 45 195 C 45 180, 75 175, 90 190 C 98 200, 85 215, 68 215 C 50 215, 45 205, 45 195 Z" 
-          fill="#FF4D12" 
-        />
-      </svg>
-    </div>
-  );
-}
-
-// Right Graphic: Hand-drawn Paper Airplane Doodle with Dashed Trail (matching DesignPro screenshot)
-function PaperAirplaneDecoration() {
-  return (
-    <div className="absolute right-0 sm:right-2 lg:right-6 top-1/2 -translate-y-1/4 pointer-events-none select-none hidden md:block">
-      <svg 
-        className="w-28 sm:w-36 lg:w-52 h-auto" 
-        viewBox="0 0 200 180" 
-        fill="none" 
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path 
-          d="M 180 165 C 195 140, 185 110, 155 115 C 125 120, 105 135, 115 155 C 125 175, 155 165, 160 140 C 165 115, 140 85, 95 65" 
-          stroke="#111111" 
-          strokeWidth="1.75" 
-          strokeDasharray="4 4" 
-          strokeLinecap="round" 
-        />
-        <g transform="translate(10, 10)">
-          <polygon 
-            points="5,35 130,5 65,95" 
-            fill="#FAF4EC" 
-            stroke="#111111" 
-            strokeWidth="2.2" 
-            strokeLinejoin="round" 
-            strokeLinecap="round" 
-          />
-          <line 
-            x1="5" y1="35" 
-            x2="85" y2="55" 
-            stroke="#111111" 
-            strokeWidth="2" 
-            strokeLinejoin="round" 
-            strokeLinecap="round" 
-          />
-          <polygon 
-            points="65,95 85,55 95,85" 
-            fill="#FAF4EC" 
-            stroke="#111111" 
-            strokeWidth="2" 
-            strokeLinejoin="round" 
-            strokeLinecap="round" 
-          />
-          <line 
-            x1="130" y1="5" 
-            x2="85" y2="55" 
-            stroke="#111111" 
-            strokeWidth="2" 
-            strokeLinecap="round" 
-          />
-        </g>
-      </svg>
-    </div>
-  );
-}
+const PARTNER_HOSPITALS = [
+  'AIIMS New Delhi',
+  'Apollo Hospitals',
+  'Fortis Healthcare',
+  'Medanta — The Medicity',
+  'PGIMER Chandigarh',
+  'KEM Hospital Pune',
+  'Tata Memorial Centre',
+  'NOTTO Registry',
+];
 
 export default function LandingPage({ setCurrentView, setActiveRole }) {
   const [openFaq, setOpenFaq] = useState(0);
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [selectedBlood, setSelectedBlood] = useState('O-');
+  const [compatibilityMode, setCompatibilityMode] = useState('donor');
+
+  useEffect(() => {
+    let active = true;
+    async function loadStats() {
+      try {
+        const data = await apiRequest('/api/stats');
+        if (active) setStats(data);
+      } catch {
+        if (active) setStats(null);
+      } finally {
+        if (active) setStatsLoading(false);
+      }
+    }
+    loadStats();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleFaq = (index) => {
     setOpenFaq(openFaq === index ? -1 : index);
   };
 
-  const partnerHospitals = [
-    "AIIMS New Delhi",
-    "Apollo Hospitals",
-    "Fortis Healthcare",
-    "Medanta - The Medicity",
-    "KEM Hospital Pune",
-    "NOTTO Registry",
-    "PGIMER Chandigarh",
-    "Tata Memorial Centre"
-  ];
+  const compatibleList =
+    compatibilityMode === 'donor'
+      ? DONOR_TO_RECIPIENT_MAP[selectedBlood]
+      : RECIPIENT_TO_DONOR_MAP[selectedBlood];
+
+  const organCategories = Array.from(
+    new Set([
+      ...Object.keys(stats?.organSupply || {}),
+      ...Object.keys(stats?.organDemand || {}),
+      'Kidney',
+      'Liver',
+      'Heart',
+    ])
+  ).slice(0, 5);
 
   return (
-    <div className="space-y-24 py-4 max-w-7xl mx-auto">
-      
-      {/* ── 1. HERO SECTION (MATCHING DESIGNPRO TEMPLATE EXACTLY) ── */}
-      <section className="relative overflow-hidden pt-8 pb-16 sm:py-24 px-4 sm:px-8 text-center flex flex-col items-center justify-center">
-        
-        {/* Left Decorative Orange Petals */}
-        <PetalClusterDecoration />
-
-        {/* Right Decorative Paper Airplane */}
-        <PaperAirplaneDecoration />
-
-        {/* Hero Content Container */}
-        <div className="relative z-10 max-w-4xl mx-auto space-y-6">
-          
-          {/* Top Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-black/15 bg-white/70 backdrop-blur-xs text-xs sm:text-sm font-medium text-[#111111] shadow-xs hover:bg-white transition-all cursor-default select-none">
-            <RefreshCw className="w-3.5 h-3.5 text-[#FF4D12] stroke-[2.5]" />
-            <span>Real-Time Allocation. Pause or verify anytime</span>
+    <div className="space-y-20 py-2 sm:py-4 max-w-7xl mx-auto">
+      {/* ── 1. CLINICAL HERO & LIVE TELEMETRY PANEL ── */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-4 pb-6">
+        <div className="lg:col-span-7 space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200/80 text-teal-800 text-xs font-bold">
+            <HeartPulse className="w-3.5 h-3.5 text-teal-600" />
+            <span>Real-Time Organ Matching &amp; Transplant Network</span>
           </div>
 
-          {/* Hero Headline */}
-          <h1 className="text-4xl sm:text-6xl md:text-[68px] font-black tracking-[-0.03em] text-[#111111] leading-[1.08] max-w-4xl mx-auto">
-            Transparent, Ethical Organ Matching <br className="hidden sm:inline" />
-            Powered By Explainable ML.
+          <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-slate-900 leading-[1.08]">
+            Precision Organ Allocation,{' '}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-sky-600">
+              Verified in Real Time.
+            </span>
           </h1>
 
-          {/* Hero Subtitle */}
-          <p className="text-neutral-600 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed font-normal">
-            Pairing strict clinical eligibility rules with XGBoost ranking and SHAP explainability. Empowering transplant surgeons and hospital boards to allocate life-saving donor gifts with speed and clarity.
+          <p className="text-slate-600 text-base sm:text-lg max-w-2xl leading-relaxed">
+            OrganSync unites strict ABO &amp; legal consent rules with explainable multi-factor ranking so transplant boards can evaluate compatible donor-recipient pairs with speed, equity, and full auditability.
           </p>
 
-          {/* CTA Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+          <div className="flex flex-wrap items-center gap-3.5 pt-1">
             <button
               onClick={() => {
                 setActiveRole('hospital_admin');
                 setCurrentView('admin_matching');
               }}
-              className="bg-[#FF4D12] hover:bg-[#E03E05] text-white font-semibold text-sm sm:text-base px-8 py-3.5 rounded-full shadow-[0_8px_20px_rgba(255,77,18,0.28)] hover:shadow-[0_12px_24px_rgba(255,77,18,0.38)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm px-6 py-3.5 rounded-xl shadow-md shadow-teal-700/20 hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              See Matching Engine
+              <span>Open Matching Workbench</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
 
             <button
@@ -189,255 +160,476 @@ export default function LandingPage({ setCurrentView, setActiveRole }) {
                 setActiveRole('donor');
                 setCurrentView('donor_dashboard');
               }}
-              className="bg-[#111111] hover:bg-neutral-800 text-white font-semibold text-sm sm:text-base px-8 py-3.5 rounded-full shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-6 py-3.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              Register as Donor
+              <span>Register Donor Pledge</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveRole('recipient');
+                setCurrentView('recipient_dashboard');
+              }}
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-sm px-5 py-3.5 rounded-xl transition-all cursor-pointer"
+            >
+              <span>Waitlist Portal</span>
             </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-slate-500 font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              Hard ABO &amp; Consent Pre-Filter
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              0–6 HLA Locus Scoring
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              Verified Clinical Audit Trail
+            </span>
+          </div>
         </div>
-      </section>
 
-      {/* ── 2. TRUSTED NETWORK LOGO / MARQUEE (DesignPro Signature) ── */}
-      <section className="px-4">
-        <div className="max-w-5xl mx-auto text-center space-y-4">
-          <p className="text-xs font-bold uppercase tracking-widest text-neutral-400">
-            Engineered for Compliance with National & State Organ Networks
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 pt-2">
-            {partnerHospitals.map((hospital, idx) => (
-              <div 
-                key={idx}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-black/8 text-xs font-semibold text-neutral-800 shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:border-black/20 hover:scale-105 transition-all"
-              >
-                <Building2 className="w-3.5 h-3.5 text-[#FF4D12]" />
-                <span>{hospital}</span>
+        {/* Right Column: Live PostgreSQL Telemetry Card */}
+        <div className="lg:col-span-5">
+          <div className="clinical-card rounded-3xl p-6 space-y-5 relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                  Live Network Snapshot
+                </span>
               </div>
-            ))}
+              <span className="text-[11px] font-mono text-slate-400">Synced Real-Time</span>
+            </div>
+
+            {statsLoading ? (
+              <div className="grid grid-cols-2 gap-3 animate-pulse">
+                {[1, 2, 3, 4].map((k) => (
+                  <div key={k} className="h-20 rounded-2xl bg-slate-100" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase block">Verified Donors</span>
+                  <div className="flex items-baseline gap-1.5 mt-1">
+                    <span className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                      {stats ? stats.verifiedDonors : '—'}
+                    </span>
+                    {stats && (
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        / {stats.totalDonors} total
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase block">Active Waitlist</span>
+                  <div className="flex items-baseline gap-1.5 mt-1">
+                    <span className="text-2xl font-extrabold text-teal-700 tabular-nums">
+                      {stats ? stats.activeRecipients : '—'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium">candidates</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase block">Organs Pledged</span>
+                  <div className="flex items-baseline gap-1.5 mt-1">
+                    <span className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                      {stats ? stats.organsPledgedTotal : '—'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium">authorized</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase block">Audit Events</span>
+                  <div className="flex items-baseline gap-1.5 mt-1">
+                    <span className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                      {stats ? stats.auditEvents : '—'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium">logged</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Organ Supply vs Demand Mini Breakdown */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <span>Registry Supply vs. Waitlist Demand</span>
+                <span className="font-mono text-teal-700">Live Counts</span>
+              </div>
+              <div className="space-y-2">
+                {organCategories.map((organ) => {
+                  const supply = stats?.organSupply?.[organ] || 0;
+                  const demand = stats?.organDemand?.[organ] || 0;
+                  const maxVal = Math.max(supply, demand, 1);
+                  return (
+                    <div key={organ} className="space-y-1">
+                      <div className="flex justify-between text-xs font-semibold text-slate-700">
+                        <span>{organ}</span>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {supply} pledged • {demand} waiting
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 h-1.5">
+                        <div className="bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-teal-600 rounded-full transition-all duration-500"
+                            style={{ width: `${(supply / maxVal) * 100}%` }}
+                          />
+                        </div>
+                        <div className="bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-sky-500 rounded-full transition-all duration-500"
+                            style={{ width: `${(demand / maxVal) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cold Ischemia Reference */}
+            <div className="pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <Clock className="w-3.5 h-3.5 text-teal-600" />
+                <span>Green Corridor Viability Windows</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {COLD_ISCHEMIA_WINDOWS.map((item) => (
+                  <div key={item.organ} className={`rounded-xl border px-2.5 py-1.5 text-center ${item.tone}`}>
+                    <span className="text-[11px] font-bold block">{item.organ}</span>
+                    <span className="text-[10px] font-mono">{item.window}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── 3. HOW IT WORKS (DesignPro 3-Step Process Cards) ── */}
-      <section className="px-4 space-y-10">
+      {/* ── 2. HOSPITAL NETWORK STRIP ── */}
+      <section className="space-y-4">
+        <p className="text-center text-xs font-bold uppercase tracking-widest text-slate-400">
+          Aligned with National &amp; State Organ Procurement Networks
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {PARTNER_HOSPITALS.map((hospital) => (
+            <div
+              key={hospital}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 shadow-2xs"
+            >
+              <Building2 className="w-3.5 h-3.5 text-teal-600" />
+              <span>{hospital}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── 3. INTERACTIVE ABO COMPATIBILITY EXPLORER ── */}
+      <section className="clinical-card rounded-3xl p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 uppercase tracking-wider">
+              <Droplets className="w-4 h-4 text-teal-600" />
+              Interactive Clinical Pre-Filter
+            </div>
+            <h2 className="text-2xl font-extrabold text-slate-900">
+              ABO Blood Group Compatibility Explorer
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Click any blood group below to preview the exact hard clinical filter applied before ML ranking.
+            </p>
+          </div>
+
+          <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs font-bold self-start">
+            <button
+              type="button"
+              onClick={() => setCompatibilityMode('donor')}
+              className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
+                compatibilityMode === 'donor' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Donor Can Give To
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompatibilityMode('recipient')}
+              className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
+                compatibilityMode === 'recipient' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+              }`}
+            >
+              Recipient Can Receive From
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-5 grid grid-cols-4 gap-2.5">
+            {BLOOD_GROUPS.map((bg) => {
+              const active = selectedBlood === bg;
+              return (
+                <button
+                  key={bg}
+                  type="button"
+                  onClick={() => setSelectedBlood(bg)}
+                  className={`py-3 rounded-2xl font-mono text-sm font-extrabold border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-700/20 scale-[1.02]'
+                      : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-teal-300 hover:bg-teal-50/50'
+                  }`}
+                >
+                  {bg}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="lg:col-span-7 bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-slate-700">
+                {compatibilityMode === 'donor' ? (
+                  <>
+                    Donor Blood Group <span className="font-mono text-teal-700">{selectedBlood}</span> can safely match recipients with:
+                  </>
+                ) : (
+                  <>
+                    Recipient Blood Group <span className="font-mono text-teal-700">{selectedBlood}</span> can safely receive from donors with:
+                  </>
+                )}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                {compatibleList.length} of 8 compatible
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+              {BLOOD_GROUPS.map((bg) => {
+                const ok = compatibleList.includes(bg);
+                return (
+                  <div
+                    key={bg}
+                    className={`py-2.5 rounded-xl text-center font-mono text-xs font-extrabold border transition-all ${
+                      ok
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                        : 'bg-white border-slate-200 text-slate-300 line-through'
+                    }`}
+                  >
+                    {bg}
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              <span>
+                In the Admin Matching Workbench, incompatible pairs are immediately gated out before HLA and distance scoring runs.
+              </span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 4. THREE-STAGE DECISION PROTOCOL ── */}
+      <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFF2ED] border border-[#FF4D12]/20 text-[#FF4D12] text-xs font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" />
             Decision Protocol
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111111] tracking-tight">
-            How The Matching Engine Operates
+          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+            Three Stages From Pledge to Surgical Sign-Off
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-500">
-            Three rigorous stages ensure zero clinical rule violations and 100% auditable allocations.
+          <p className="text-xs sm:text-sm text-slate-500">
+            Zero clinical rule violations, explainable scoring factors, and verifiable hospital audit logs.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {/* Step 01 */}
-          <div className="bg-white rounded-3xl border border-black/8 p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.07)] hover:-translate-y-1 transition-all flex flex-col justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="clinical-card rounded-3xl p-7 flex flex-col justify-between hover:-translate-y-1 transition-all">
             <div className="space-y-4">
-              <span className="w-10 h-10 rounded-full bg-[#111111] text-white flex items-center justify-center font-black text-sm">
-                01
-              </span>
-              <h3 className="text-lg font-bold text-[#111111]">Hard Clinical Pre-Filter</h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Before running any machine-learning rankings, candidate pairs undergo rigid binary validation: strict ABO blood isotype compatibility, active legal donor pledge, and organ availability.
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-700 flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <span className="font-mono text-xs font-bold text-slate-400">STAGE 01</span>
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900">Hard Clinical Pre-Filter</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Every candidate pair undergoes deterministic validation first: ABO compatibility, active legal THOTA consent, and matching organ availability.
               </p>
             </div>
-            <div className="pt-6 text-[11px] font-bold text-[#FF4D12] uppercase tracking-wider flex items-center gap-1">
+            <div className="pt-5 text-[11px] font-bold text-teal-700 uppercase tracking-wider">
               Zero Rule Violations
             </div>
           </div>
 
-          {/* Step 02 */}
-          <div className="bg-white rounded-3xl border border-black/8 p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.07)] hover:-translate-y-1 transition-all flex flex-col justify-between">
+          <div className="clinical-card rounded-3xl p-7 flex flex-col justify-between hover:-translate-y-1 transition-all">
             <div className="space-y-4">
-              <span className="w-10 h-10 rounded-full bg-[#FF4D12] text-white flex items-center justify-center font-black text-sm">
-                02
-              </span>
-              <h3 className="text-lg font-bold text-[#111111]">XGBoost + SHAP Explainability</h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Permissible candidates are scored via our gradient-boosted ranker. Every single match score is dissected into transparent SHAP factor attributions: HLA typing, cold ischemia distance, and age delta.
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-slate-900 text-teal-400 flex items-center justify-center">
+                  <BrainCircuit className="w-5 h-5" />
+                </div>
+                <span className="font-mono text-xs font-bold text-slate-400">STAGE 02</span>
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900">Explainable Factor Ranking</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Permissible donors are ranked across 0–6 HLA locus matches, Green Corridor distance, age delta, organ size concordance, and recipient urgency.
               </p>
             </div>
-            <div className="pt-6 text-[11px] font-bold text-neutral-800 uppercase tracking-wider flex items-center gap-1">
-              Transparent Factors
+            <div className="pt-5 text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+              Transparent Attribution
             </div>
           </div>
 
-          {/* Step 03 */}
-          <div className="bg-white rounded-3xl border border-black/8 p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.07)] hover:-translate-y-1 transition-all flex flex-col justify-between">
+          <div className="clinical-card rounded-3xl p-7 flex flex-col justify-between hover:-translate-y-1 transition-all">
             <div className="space-y-4">
-              <span className="w-10 h-10 rounded-full bg-[#FAF4EC] border border-black/10 text-[#111111] flex items-center justify-center font-black text-sm">
-                03
-              </span>
-              <h3 className="text-lg font-bold text-[#111111]">Physician Surgical Sign-Off</h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Algorithms advise; licensed transplant surgeons decide. Provisional crossmatches require clinician review, while every approval or decline is permanently logged in the hospital audit trail.
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <span className="font-mono text-xs font-bold text-slate-400">STAGE 03</span>
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900">Surgeon Review &amp; Audit</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Algorithms advise; licensed transplant surgeons decide. Every provisional approval or decline is permanently recorded in the immutable hospital audit trail.
               </p>
             </div>
-            <div className="pt-6 text-[11px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
-              Immutable Audit Log
+            <div className="pt-5 text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+              Immutable Audit Trail
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── 4. FEATURE HIGHLIGHTS (Clean Neo-Minimalist Cards) ── */}
-      <section className="px-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          <div className="bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:-translate-y-1 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-[#FFF2ED] flex items-center justify-center text-[#FF4D12] mb-4">
-              <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-base font-bold text-[#111111]">Hard Clinical Pre-Filter</h3>
-            <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
-              Strict ABO isotype compatibility & organ pledges run before inference to guarantee zero medical rule violations.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:-translate-y-1 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-[#0e0e0e] flex items-center justify-center text-white mb-4">
-              <BrainCircuit className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-base font-bold text-[#111111]">Explainable SHAP Output</h3>
-            <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
-              Every score is dissected into biological, geographical, and urgency weights for complete physician transparency.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] hover:-translate-y-1 transition-all">
-            <div className="w-12 h-12 rounded-2xl bg-[#FFF2ED] flex items-center justify-center text-[#FF4D12] mb-4">
-              <Activity className="w-6 h-6 stroke-[2.2]" />
-            </div>
-            <h3 className="text-base font-bold text-[#111111]">Audited Decision Support</h3>
-            <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
-              Physicians retain full governance; every approval is recorded in verifiable, immutable hospital logs.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 5. ROLE ACCESS CARDS (Interactive Navigation Hub) ── */}
-      <section className="space-y-8 px-4">
+      {/* ── 5. INTERACTIVE ROLE PORTALS ── */}
+      <section className="space-y-8">
         <div className="text-center max-w-xl mx-auto space-y-2">
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111111]">Explore Interactive Role Portals</h2>
-          <p className="text-xs sm:text-sm text-neutral-500">
-            Switch between clinical staff, prospective donors, and waitlisted candidates.
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Role-Specific Portals</h2>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Select a portal to sign in or test with seeded demo credentials.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {/* Admin Card */}
-          <div 
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
             onClick={() => {
               setActiveRole('hospital_admin');
               setCurrentView('admin_matching');
             }}
-            className="group bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] hover:-translate-y-1 hover:border-black/20 transition-all cursor-pointer flex flex-col justify-between"
+            className="group clinical-card rounded-3xl p-7 hover:border-teal-300 hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#0e0e0e] text-white flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Activity className="w-6 h-6 text-[#FF4D12]" />
+              <div className="w-12 h-12 rounded-2xl bg-slate-900 text-teal-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <Stethoscope className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[#111111] group-hover:text-[#FF4D12] transition-colors">
+              <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors">
                 Hospital Admin Matching
               </h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Run cross-candidate ML rankings, inspect SHAP factor percentages, and approve or decline provisional transplant matches.
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Evaluate ranked donor candidates, inspect factor attribution bars, and approve or decline provisional crossmatches.
               </p>
             </div>
-            <div className="pt-6 text-xs font-bold text-[#FF4D12] flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
-              Launch Matching Dashboard <ArrowRight className="w-3.5 h-3.5" />
+            <div className="pt-6 text-xs font-bold text-teal-700 flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
+              Launch Matching Workbench <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </div>
 
-          {/* Donor Card */}
-          <div 
+          <div
             onClick={() => {
               setActiveRole('donor');
               setCurrentView('donor_dashboard');
             }}
-            className="group bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] hover:-translate-y-1 hover:border-black/20 transition-all cursor-pointer flex flex-col justify-between"
+            className="group clinical-card rounded-3xl p-7 hover:border-teal-300 hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#FFF2ED] text-[#FF4D12] flex items-center justify-center group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 border border-teal-200/80 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[#111111] group-hover:text-[#FF4D12] transition-colors">
+              <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors">
                 Donor Pledge Portal
               </h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Register organs willing to donate, input 0-6 locus HLA typing (A, B, DR), set hospital location, and confirm legal consent.
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Authorize organs/tissues, record 0–6 locus HLA typing (A, B, DR), update location, and confirm legal THOTA consent.
               </p>
             </div>
-            <div className="pt-6 text-xs font-bold text-[#FF4D12] flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
+            <div className="pt-6 text-xs font-bold text-teal-700 flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
               Manage Donor Pledge <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </div>
 
-          {/* Recipient Card */}
-          <div 
+          <div
             onClick={() => {
               setActiveRole('recipient');
               setCurrentView('recipient_dashboard');
             }}
-            className="group bg-white rounded-3xl border border-black/8 p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] hover:-translate-y-1 hover:border-black/20 transition-all cursor-pointer flex flex-col justify-between"
+            className="group clinical-card rounded-3xl p-7 hover:border-teal-300 hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#FAF4EC] text-[#111111] border border-black/10 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 border border-sky-200/80 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Users className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[#111111] group-hover:text-[#FF4D12] transition-colors">
+              <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-teal-700 transition-colors">
                 Recipient Waitlist Index
               </h3>
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Monitor waitlist progression, simulate medical urgency scores (0.6×Urgency + 0.4×WaitMonths), and view hospital linkage.
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Track waitlist priority, simulate urgency tiers (0.6×Urgency + 0.4×WaitMonths), and view hospital linkage.
               </p>
             </div>
-            <div className="pt-6 text-xs font-bold text-[#FF4D12] flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
+            <div className="pt-6 text-xs font-bold text-teal-700 flex items-center gap-1.5 group-hover:gap-2.5 transition-all">
               View Recipient Waitlist <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── 6. FAQ ACCORDION (DesignPro Signature FAQ Section) ── */}
-      <section className="px-4 max-w-4xl mx-auto space-y-6">
+      {/* ── 6. FAQ ACCORDION ── */}
+      <section className="max-w-4xl mx-auto space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-black/10 text-neutral-800 text-xs font-bold uppercase tracking-wider">
-            Clinical Guidelines & FAQ
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider">
+            Clinical Guidelines &amp; FAQ
           </div>
-          <h2 className="text-3xl font-extrabold text-[#111111]">
+          <h2 className="text-3xl font-extrabold text-slate-900">
             Frequently Asked Clinical Questions
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-500">
-            Official guidelines sourced from NOTTO, SOTTO, and the Indian Transplantation of Human Organs Act (THOTA 1994).
+          <p className="text-xs sm:text-sm text-slate-500">
+            Grounded in NOTTO, SOTTO, and the Transplantation of Human Organs Act (THOTA 1994).
           </p>
         </div>
 
-        <div className="space-y-3 pt-4">
+        <div className="space-y-3 pt-2">
           {CLINICAL_FAQS.map((faq, index) => {
             const isOpen = openFaq === index;
             return (
-              <div 
+              <div
                 key={index}
-                className="bg-white rounded-3xl border border-black/8 overflow-hidden shadow-[0_2px_15px_rgba(0,0,0,0.02)] transition-all"
+                className="clinical-card rounded-2xl overflow-hidden transition-all"
               >
                 <button
                   onClick={() => toggleFaq(index)}
-                  className="w-full p-6 text-left flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-[#111111] hover:text-[#FF4D12] transition-colors cursor-pointer"
+                  className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-slate-900 hover:text-teal-700 transition-colors cursor-pointer"
                 >
                   <span>{faq.q}</span>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${
-                    isOpen ? 'bg-[#111111] text-white rotate-180' : 'bg-[#FAF4EC] text-[#111111]'
-                  }`}>
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${
+                      isOpen ? 'bg-teal-600 text-white rotate-180' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
                     <ChevronDown className="w-4 h-4" />
                   </div>
                 </button>
                 {isOpen && (
-                  <div className="px-6 pb-6 pt-1 text-xs sm:text-sm text-neutral-600 leading-relaxed border-t border-black/5 animate-fadeIn">
+                  <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 animate-fadeIn">
                     <p>{faq.a}</p>
                   </div>
                 )}
@@ -447,33 +639,33 @@ export default function LandingPage({ setCurrentView, setActiveRole }) {
         </div>
       </section>
 
-      {/* ── 7. BOTTOM CALL-TO-ACTION (DesignPro Capsule Banner) ── */}
-      <section className="px-4">
-        <div className="max-w-5xl mx-auto bg-[#0e0e0e] text-white rounded-[32px] p-8 sm:p-14 shadow-2xl relative overflow-hidden text-center flex flex-col items-center">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-[#FF4D12]/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#FF4D12]/10 rounded-full blur-3xl pointer-events-none" />
+      {/* ── 7. BOTTOM CALL-TO-ACTION ── */}
+      <section>
+        <div className="bg-slate-900 text-white rounded-3xl p-8 sm:p-14 shadow-2xl relative overflow-hidden text-center flex flex-col items-center">
+          <div className="absolute -top-20 right-0 w-80 h-80 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-20 left-0 w-80 h-80 bg-sky-500/15 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-2xl mx-auto space-y-5">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 text-[#FF4D12] text-xs font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 text-teal-300 text-xs font-bold uppercase tracking-wider">
               <Stethoscope className="w-3.5 h-3.5" />
-              Prototype Evaluation
+              Clinical Evaluation Ready
             </span>
 
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
-              Ready to Evaluate Matches or Register a Donor Pledge?
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              Ready to Evaluate Matches or Manage a Donor Pledge?
             </h2>
 
-            <p className="text-neutral-400 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
-              Experience transparent, machine-learning-assisted organ allocation designed for multi-hospital networks and NOTTO regulatory standards.
+            <p className="text-slate-300 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
+              Experience transparent, audited organ allocation decision support built for Indian hospital networks.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
               <button
                 onClick={() => {
                   setActiveRole('hospital_admin');
                   setCurrentView('admin_matching');
                 }}
-                className="bg-[#FF4D12] hover:bg-[#E03E05] text-white font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full shadow-[0_8px_20px_rgba(255,77,18,0.3)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+                className="bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-xs sm:text-sm px-7 py-3.5 rounded-xl shadow-lg transition-all cursor-pointer"
               >
                 Launch Admin Workbench
               </button>
@@ -483,7 +675,7 @@ export default function LandingPage({ setCurrentView, setActiveRole }) {
                   setActiveRole('donor');
                   setCurrentView('donor_dashboard');
                 }}
-                className="bg-white text-[#111111] hover:bg-neutral-100 font-semibold text-xs sm:text-sm px-8 py-3.5 rounded-full shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+                className="bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs sm:text-sm px-7 py-3.5 rounded-xl transition-all cursor-pointer"
               >
                 Pledge as Donor
               </button>
@@ -491,7 +683,6 @@ export default function LandingPage({ setCurrentView, setActiveRole }) {
           </div>
         </div>
       </section>
-
     </div>
   );
 }
